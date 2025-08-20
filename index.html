@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>YouTubeミュージックプレイヤー</title>
+<style>
+  body { font-family: sans-serif; text-align: center; background-color: #f0f0f0; }
+  #logo { margin-top: 20px; max-width: 300px; }
+  #thumbnail, #videoContainer {
+    margin: 20px auto;
+    width: 480px;
+    height: 270px;
+    background-color: #ccc;
+    position: relative;
+  }
+  #logoOverlay {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 80px;
+    pointer-events: none;
+  }
+  button { margin: 5px; padding: 10px 20px; font-size: 16px; }
+  input { padding: 8px; font-size: 14px; width: 300px; }
+  #currentUrl { margin-top: 10px; font-size: 14px; color: #333; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<img id="logo" src="logo.png" alt="ロゴ">
+
+<div id="thumbnail" style="display:block;">
+  <img id="logoOverlay" src="logo.png" alt="ロゴ">
+</div>
+
+<div id="videoContainer" style="display:none;">
+  <div id="player"></div>
+</div>
+
+<div>
+  <button id="prevBtn">戻る</button>
+  <button id="playPauseBtn">再生</button>
+  <button id="nextBtn">次</button>
+  <button id="removeBtn">削除</button>
+  <button id="modeBtn">モード: サムネ</button>
+</div>
+
+<div style="margin-top:10px;">
+  <input type="text" id="urlInput" placeholder="YouTubeのURLを入力">
+  <button id="addBtn">追加して再生</button>
+</div>
+
+<div id="currentUrl"></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+let videos = [];
+let currentIndex = 0;
+let player;
+let isPlaying = false;
+let mode = "thumbnail"; // thumbnail or video
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('player', {
+    height: '270',
+    width: '480',
+    videoId: '',
+    playerVars: { modestbranding: 1, controls: 0 },
+    events: {
+      'onReady': () => {},
+      'onStateChange': (event) => {
+        isPlaying = (event.data === YT.PlayerState.PLAYING);
+        document.getElementById('playPauseBtn').textContent = isPlaying ? "一時停止" : "再生";
+      }
+    }
+  });
+}
+
+const thumbnail = document.getElementById("thumbnail");
+const videoContainer = document.getElementById("videoContainer");
+const currentUrlDiv = document.getElementById("currentUrl");
+
+function extractVideoId(url) {
+  const regExp = /(?:youtube\.com\/watch\?v=|youtu\.be\/)([^\&\?\/]+)/;
+  const match = url.match(regExp);
+  return match ? match[1] : null;
+}
+
+function updatePlayer() {
+  if(videos.length === 0){
+    thumbnail.style.display = mode==="thumbnail"? "block":"none";
+    videoContainer.style.display = mode==="video"? "block":"none";
+    currentUrlDiv.textContent = "";
+    player.loadVideoById('');
+    return;
+  }
+  const videoId = extractVideoId(videos[currentIndex]);
+  player.loadVideoById(videoId);
+  document.getElementById("thumbnail").style.backgroundImage = `url(https://img.youtube.com/vi/${videoId}/hqdefault.jpg)`;
+  currentUrlDiv.textContent = videos[currentIndex];
+}
+
+document.getElementById("prevBtn").addEventListener("click", ()=>{
+  if(videos.length===0) return;
+  currentIndex = (currentIndex - 1 + videos.length) % videos.length;
+  updatePlayer();
+});
+
+document.getElementById("nextBtn").addEventListener("click", ()=>{
+  if(videos.length===0) return;
+  currentIndex = (currentIndex + 1) % videos.length;
+  updatePlayer();
+});
+
+document.getElementById("playPauseBtn").addEventListener("click", ()=>{
+  if(!player || videos.length===0) return;
+  if(isPlaying) player.pauseVideo();
+  else player.playVideo();
+});
+
+document.getElementById("addBtn").addEventListener("click", ()=>{
+  const url = document.getElementById("urlInput").value;
+  const videoId = extractVideoId(url);
+  if(videoId){
+    videos.push("https://www.youtube.com/watch?v="+videoId);
+    currentIndex = videos.length-1;
+    updatePlayer();
+    document.getElementById("urlInput").value="";
+  } else {
+    alert("正しいYouTube URLを入力してください");
+  }
+});
+
+document.getElementById("removeBtn").addEventListener("click", ()=>{
+  if(videos.length===0) return;
+  videos.splice(currentIndex,1);
+  if(currentIndex>=videos.length) currentIndex = videos.length-1;
+  updatePlayer();
+});
+
+document.getElementById("modeBtn").addEventListener("click", ()=>{
+  if(mode==="thumbnail"){
+    mode="video";
+    thumbnail.style.display="none";
+    videoContainer.style.display="block";
+    document.getElementById("modeBtn").textContent="モード: 動画";
+  } else {
+    mode="thumbnail";
+    thumbnail.style.display="block";
+    videoContainer.style.display="none";
+    document.getElementById("modeBtn").textContent="モード: サムネ";
+  }
+});
+
+</script>
+
+</body>
+</html>
